@@ -141,7 +141,6 @@ def _deterministic_fallback(fact_sheet: dict[str, Any]) -> dict[str, Any]:
             "template_params": [c_name, biz, body[:80]],
         }
 
-    # Merchant-facing fallback
     if kind == "active_planning_intent":
         topic = str(payload.get("intent_topic", "new program")).replace("_", " ")
         offer_ref = f" alongside {active_offers[0]}" if active_offers else ""

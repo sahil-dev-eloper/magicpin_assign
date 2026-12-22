@@ -92,11 +92,6 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-# ---------------------------------------------------------------------------
-# Request schemas
-# ---------------------------------------------------------------------------
-
-
 class ContextPushRequest(BaseModel):
     scope: str
     context_id: str
@@ -118,11 +113,6 @@ class ReplyRequest(BaseModel):
     message: str
     received_at: str = ""
     turn_number: int = 2
-
-
-# ---------------------------------------------------------------------------
-# HTTP Endpoints
-# ---------------------------------------------------------------------------
 
 
 @app.get("/")
@@ -243,7 +233,6 @@ async def tick(body: TickRequest) -> dict[str, Any]:
         exp_ts = exp_dt.timestamp() if exp_dt else float("inf")
         candidates.append((-urgency, exp_ts, trg_id, trg, merchant, category, customer))
 
-    # Prioritize highest urgency and earliest expiry; cap 1 action per target per tick
     candidates.sort(key=lambda x: (x[0], x[1], x[2]))
     selected: list[tuple[str, dict, dict, dict, Optional[dict]]] = []
     seen_targets: set[tuple[str, Optional[str]]] = set()
@@ -260,7 +249,6 @@ async def tick(body: TickRequest) -> dict[str, Any]:
     if not selected:
         return {"actions": []}
 
-    # Compose actions concurrently within soft deadline
     async def _compose_one(
         trg_id: str,
         trg: dict[str, Any],
@@ -356,7 +344,6 @@ async def reply(body: ReplyRequest) -> dict[str, Any]:
     if not body.message.strip():
         raise HTTPException(status_code=400, detail="message must not be empty")
 
-    # Track explicit merchant opt-out across future ticks
     if _matches_any(body.message, HOSTILE_OR_OPTOUT_PATTERNS) and conv.merchant_id:
         state.opted_out_merchants.add(conv.merchant_id)
 

@@ -63,19 +63,16 @@ def sanitize_body(
     repairs: list[str] = []
     text = (body or "").strip()
 
-    # 1. Remove any URLs (-3 penalty)
     if URL_PATTERN.search(text):
         text = URL_PATTERN.sub("", text)
         text = re.sub(r"\s{2,}", " ", text).strip()
         repairs.append("stripped_url")
 
-    # 2. Replace any leaked internal snake_case jargon (-1 penalty)
     for token, replacement in INTERNAL_JARGON_REPLACEMENTS.items():
         if re.search(rf"\b{re.escape(token)}\b", text, re.IGNORECASE):
             text = re.sub(rf"\b{re.escape(token)}\b", replacement, text, flags=re.IGNORECASE)
             repairs.append(f"replaced_jargon:{token}")
 
-    # 3. Guard against category vocab_taboo terms
     if category:
         voice = category.get("voice", {}) or {}
         taboos = voice.get("vocab_taboo") or voice.get("taboos") or []
@@ -87,7 +84,6 @@ def sanitize_body(
                 text = re.sub(rf"\b{re.escape(term)}\b", "trusted", text, flags=re.IGNORECASE)
                 repairs.append(f"replaced_taboo:{term}")
 
-    # 4. In explicit action-execution mode, avoid trailing/embedded qualifying phrasings
     if action_mode:
         for phrase in QUALIFYING_PHRASES:
             if phrase in text.lower():
@@ -97,7 +93,6 @@ def sanitize_body(
                     text = re.sub(re.escape(phrase), "here is", text, flags=re.IGNORECASE)
                 repairs.append(f"removed_qualifying_phrase:{phrase}")
 
-    # 5. Anti-repetition against prior bot bodies in the same conversation (-2 penalty)
     if prior_bot_bodies:
         normalized = " ".join(text.lower().split())
         prior_norms = {" ".join(b.lower().split()) for b in prior_bot_bodies if b}
@@ -105,7 +100,6 @@ def sanitize_body(
             text = f"Following up on my earlier note — {text}"
             repairs.append("deduped_verbatim_repeat")
 
-    # Normalize whitespace cleanly while preserving intentional newlines
     lines = [re.sub(r"[ \t]{2,}", " ", ln).strip() for ln in text.splitlines()]
     text = "\n".join(ln for ln in lines if ln).strip()
     return text, repairs

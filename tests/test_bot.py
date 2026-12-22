@@ -44,7 +44,6 @@ def test_verifier_strips_urls_jargon_taboos_and_repeats():
     assert "guaranteed" not in cleaned.lower()
     assert "stripped_url" in repairs
 
-    # Verbatim repeat guard
     deduped, rep2 = sanitize_body(cleaned, category=cat, prior_bot_bodies=[cleaned])
     assert deduped != cleaned
     assert "deduped_verbatim_repeat" in rep2
@@ -109,20 +108,17 @@ def test_replay_scenarios_and_http_lifecycle():
     bot.state.reset()
     client = TestClient(bot.app)
 
-    # 1. Root, Healthz & Metadata
     assert client.get("/").status_code == 200
     r = client.get("/v1/healthz")
     assert r.status_code == 200
     assert r.json()["contexts_loaded"] == {"category": 0, "merchant": 0, "customer": 0, "trigger": 0}
     assert client.get("/v1/metadata").status_code == 200
 
-    # 2. Invalid scope -> 400
     bad = client.post("/v1/context", json={
         "scope": "invalid", "context_id": "x", "version": 1, "payload": {}, "delivered_at": "2026-04-26T10:00:00Z"
     })
     assert bad.status_code == 400
 
-    # 3. Push contexts + idempotency 409 + v2 upgrade 200
     cat = _load("categories/dentists.json")
     m1 = _load("merchants/m_001_drmeera_dentist_delhi.json")
     t1 = _load("triggers/trg_001_research_digest_dentists.json")
@@ -133,13 +129,11 @@ def test_replay_scenarios_and_http_lifecycle():
     assert client.post("/v1/context", json={
         "scope": "merchant", "context_id": m1["merchant_id"], "version": 1, "payload": m1, "delivered_at": "2026-04-26T10:00:00Z"
     }).status_code == 200
-    # Stale/duplicate v1 -> 409
     dup = client.post("/v1/context", json={
         "scope": "merchant", "context_id": m1["merchant_id"], "version": 1, "payload": m1, "delivered_at": "2026-04-26T10:01:00Z"
     })
     assert dup.status_code == 409
     assert dup.json()["reason"] == "stale_version"
-    # Higher v2 -> 200
     m1_v2 = dict(m1)
     m1_v2["performance"] = dict(m1["performance"], views=2900)
     assert client.post("/v1/context", json={
@@ -150,7 +144,6 @@ def test_replay_scenarios_and_http_lifecycle():
         "scope": "trigger", "context_id": t1["id"], "version": 1, "payload": t1, "delivered_at": "2026-04-26T10:03:00Z"
     }).status_code == 200
 
-    # 4. Tick fires once, then suppresses duplicate on second tick
     tick1 = client.post("/v1/tick", json={"now": "2026-04-26T10:30:00Z", "available_triggers": [t1["id"]]})
     assert tick1.status_code == 200
     actions = tick1.json()["actions"]
@@ -160,7 +153,6 @@ def test_replay_scenarios_and_http_lifecycle():
     tick2 = client.post("/v1/tick", json={"now": "2026-04-26T10:35:00Z", "available_triggers": [t1["id"]]})
     assert tick2.json()["actions"] == []
 
-    # 5. Replay: Intent transition -> zero qualifying phrases
     rep_intent = client.post("/v1/reply", json={
         "conversation_id": conv_id,
         "merchant_id": m1["merchant_id"],
@@ -173,7 +165,6 @@ def test_replay_scenarios_and_http_lifecycle():
     for q in ["would you", "do you", "can you tell", "what if", "how about"]:
         assert q not in rep_intent["body"].lower()
 
-    # 6. Replay: Auto-reply hell across distinct conv_auto_i IDs (matches judge_simulator.py)
     auto_msg = "Thank you for contacting us! Our team will respond shortly."
     r1 = client.post("/v1/reply", json={
         "conversation_id": "conv_auto_1", "merchant_id": m1["merchant_id"],
@@ -187,7 +178,6 @@ def test_replay_scenarios_and_http_lifecycle():
     }).json()
     assert r2["action"] == "end"
 
-    # 7. Replay: Hostile opt-out -> end & future suppression
     r_hostile = client.post("/v1/reply", json={
         "conversation_id": "conv_hostile", "merchant_id": m1["merchant_id"],
         "from_role": "merchant", "message": "Stop messaging me. This is useless spam.", "turn_number": 2,
@@ -195,12 +185,10 @@ def test_replay_scenarios_and_http_lifecycle():
     assert r_hostile["action"] == "end"
     assert m1["merchant_id"] in bot.state.opted_out_merchants
 
-    # 8. Curveball off-topic redirect
     conv_curve = ConversationState(conversation_id="conv_curve", merchant_id=m1["merchant_id"], category=cat, merchant=m1)
     res_curve = respond(conv_curve, "Btw can you also help me with my GST filing this month?")
     assert res_curve["action"] == "send"
     assert "ca" in res_curve["body"].lower() or "outside" in res_curve["body"].lower()
 
-    # 9. Teardown wipes state
     assert client.post("/v1/teardown").status_code == 200
     assert client.get("/v1/healthz").json()["contexts_loaded"]["merchant"] == 0

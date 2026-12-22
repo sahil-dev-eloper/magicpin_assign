@@ -162,7 +162,6 @@ def respond(
 
     state.turns.append({"from": "merchant", "message": msg})
 
-    # 1. Hostile / explicit opt-out -> immediate graceful end
     if _matches_any(msg, HOSTILE_OR_OPTOUT_PATTERNS):
         state.status = "ended"
         return {
@@ -170,7 +169,6 @@ def respond(
             "rationale": "Merchant explicitly opted out or expressed frustration; closing conversation gracefully and suppressing future nudges.",
         }
 
-    # 2. Auto-reply detection (tracks per conversation AND per merchant+text)
     if is_auto_reply(msg, prior_merchant_msgs):
         state.auto_reply_count += 1
         norm_msg = _normalize_text(msg)
@@ -193,7 +191,6 @@ def respond(
             "rationale": "Detected canned WhatsApp Business auto-reply; backing off 4 hours before retrying.",
         }
 
-    # 3. Merchant explicitly asks to talk later / is busy
     if _matches_any(msg, WAIT_REQUEST_PATTERNS) and not _matches_any(msg, INTENT_COMMITMENT_PATTERNS):
         state.status = "waiting"
         return {
@@ -202,7 +199,6 @@ def respond(
             "rationale": "Merchant indicated they are busy right now; backing off 2 hours.",
         }
 
-    # 4. Intent transition vs normal conversation
     action_mode = _matches_any(msg, INTENT_COMMITMENT_PATTERNS)
     mode_label = "ACTION_EXECUTION" if action_mode else "CONVERSATION"
 
@@ -288,7 +284,6 @@ def _deterministic_reply_fallback(
             "rationale": "Merchant committed explicitly; switched directly to action execution with zero qualifying questions.",
         }
 
-    # Off-topic curveball check (e.g. GST, tax, unrelated requests)
     if any(k in msg_lower for k in ["gst", "tax", "itr", "loan", "personal", "weather"]):
         return {
             "action": "send",

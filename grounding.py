@@ -222,7 +222,6 @@ def build_fact_sheet(
     perf = merchant.get("performance", {}) or {}
     delta_7d = perf.get("delta_7d", {}) or {}
 
-    # Deterministic peer benchmark comparisons
     comparisons: list[str] = []
     if perf.get("ctr") is not None and peer_stats.get("avg_ctr"):
         m_ctr = perf["ctr"] * 100
@@ -255,7 +254,6 @@ def build_fact_sheet(
     raw_signals = merchant.get("signals", []) or []
     human_signals = [humanize_signal(s) for s in raw_signals]
 
-    # Build clean customer summary if customer-facing
     customer_facts: Optional[dict[str, Any]] = None
     if customer is not None:
         c_ident = customer.get("identity", {}) or {}
@@ -289,7 +287,6 @@ def build_fact_sheet(
             "consent_scope": (customer.get("consent", {}) or {}).get("scope", []),
         }
 
-    # Trim payload if placeholder
     trig_payload = trigger.get("payload", {}) or {}
     if trig_payload.get("placeholder"):
         clean_trigger_payload = {
@@ -437,7 +434,6 @@ def select_strategy(
             ),
         }
 
-    # Merchant-facing strategies
     if kind in {"research_digest", "cde_opportunity"}:
         return {
             "variant": "knowledge_digest",
