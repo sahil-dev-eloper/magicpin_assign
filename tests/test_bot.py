@@ -109,7 +109,8 @@ def test_replay_scenarios_and_http_lifecycle():
     bot.state.reset()
     client = TestClient(bot.app)
 
-    # 1. Healthz & Metadata
+    # 1. Root, Healthz & Metadata
+    assert client.get("/").status_code == 200
     r = client.get("/v1/healthz")
     assert r.status_code == 200
     assert r.json()["contexts_loaded"] == {"category": 0, "merchant": 0, "customer": 0, "trigger": 0}

@@ -125,6 +125,22 @@ class ReplyRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+@app.get("/")
+async def root() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "Vera AI Assistant (magicpin AI Challenge)",
+        "endpoints": [
+            "/v1/healthz",
+            "/v1/metadata",
+            "/v1/context",
+            "/v1/tick",
+            "/v1/reply",
+            "/docs",
+        ],
+    }
+
+
 @app.get("/v1/healthz")
 async def healthz() -> dict[str, Any]:
     return {
